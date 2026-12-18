@@ -1,0 +1,277 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Registered customer profile with verified email and phone for unlocking member pricing and placing orders.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "email": { "type": "string", "format": "email", "minLength": 5, "maxLength": 160 },
+        "fullName": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "phone": { "type": "string", "minLength": 10, "maxLength": 24, "pattern": "^[0-9+\\-\\s()]{10,24}$" },
+        "companyName": { "type": "string", "maxLength": 120 },
+        "taxNumber": { "type": "string", "maxLength": 20 },
+        "address": { "type": "string", "maxLength": 300 },
+        "city": { "type": "string", "maxLength": 60 },
+        "role": { "type": "string", "enum": ["customer", "admin"] },
+        "membershipActive": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "fullName", "phone", "role", "membershipActive", "createdAt", "updatedAt"]
+    },
+    "AdminRecord": {
+      "title": "AdminRecord",
+      "description": "Trusted administrator access record.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "email": { "type": "string", "format": "email", "minLength": 5, "maxLength": 160 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "createdAt"]
+    },
+    "Product": {
+      "title": "Product",
+      "description": "Public spare part catalog item without pricing (pricing isolated in ProductPrice).",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 2, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "sku": { "type": "string", "minLength": 2, "maxLength": 60 },
+        "barcode": { "type": "string", "minLength": 6, "maxLength": 40, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 3, "maxLength": 160 },
+        "technicalName": { "type": "string", "minLength": 2, "maxLength": 160 },
+        "brandCompatibility": { "type": "string", "maxLength": 240 },
+        "category": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "subCategory": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "description": { "type": "string", "minLength": 5, "maxLength": 1000 },
+        "imageUrl": { "type": "string", "maxLength": 300 },
+        "stock": { "type": "number" },
+        "minOrderQty": { "type": "number" },
+        "stepQty": { "type": "number" },
+        "saleType": { "type": "string", "enum": ["wholesale", "retail", "both"] },
+        "unit": { "type": "string", "minLength": 1, "maxLength": 30 },
+        "specs": { "type": "string", "maxLength": 300 },
+        "synonyms": { "type": "string", "maxLength": 300 },
+        "active": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "id",
+        "sku",
+        "barcode",
+        "name",
+        "technicalName",
+        "brandCompatibility",
+        "category",
+        "subCategory",
+        "description",
+        "imageUrl",
+        "stock",
+        "minOrderQty",
+        "stepQty",
+        "saleType",
+        "unit",
+        "active",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ProductPrice": {
+      "title": "ProductPrice",
+      "description": "Member-only retail and wholesale tiered pricing, restricted to registered members and admins.",
+      "type": "object",
+      "properties": {
+        "productId": { "type": "string", "minLength": 2, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "retailPrice": { "type": "number" },
+        "wholesalePrice": { "type": "number" },
+        "wholesaleMinQty": { "type": "number" },
+        "currency": { "type": "string", "enum": ["TRY"] },
+        "taxRate": { "type": "number" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["productId", "retailPrice", "wholesalePrice", "wholesaleMinQty", "currency", "taxRate", "updatedAt"]
+    },
+    "Carrier": {
+      "title": "Carrier",
+      "description": "Configurable shipping carrier managed in the admin panel.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 2, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "code": { "type": "string", "minLength": 2, "maxLength": 24 },
+        "baseFee": { "type": "number" },
+        "freeThreshold": { "type": "number" },
+        "estimatedDays": { "type": "string", "minLength": 2, "maxLength": 40 },
+        "trackingUrlTemplate": { "type": "string", "maxLength": 240 },
+        "active": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "name", "code", "baseFee", "freeThreshold", "estimatedDays", "active", "createdAt", "updatedAt"]
+    },
+    "Order": {
+      "title": "Order",
+      "description": "Customer order record containing PII isolated to the order owner and admins.",
+      "type": "object",
+      "properties": {
+        "orderCode": { "type": "string", "minLength": 6, "maxLength": 32, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "barcode": { "type": "string", "minLength": 8, "maxLength": 40, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "customerName": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "customerEmail": { "type": "string", "format": "email", "minLength": 5, "maxLength": 160 },
+        "customerPhone": { "type": "string", "minLength": 10, "maxLength": 24 },
+        "companyName": { "type": "string", "maxLength": 120 },
+        "shippingAddress": { "type": "string", "minLength": 8, "maxLength": 300 },
+        "city": { "type": "string", "minLength": 2, "maxLength": 60 },
+        "carrierId": { "type": "string", "minLength": 2, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "carrierName": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "trackingNumber": { "type": "string", "maxLength": 64 },
+        "paymentMethod": { "type": "string", "enum": ["credit_card", "bank_transfer"] },
+        "paymentStatus": { "type": "string", "enum": ["awaiting_transfer", "paid", "refunded"] },
+        "cardLast4": { "type": "string", "maxLength": 4 },
+        "status": { "type": "string", "enum": ["pending", "preparing", "barcoded", "shipped", "out_for_delivery", "delivered", "cancelled"] },
+        "subtotal": { "type": "number" },
+        "shippingFee": { "type": "number" },
+        "taxAmount": { "type": "number" },
+        "totalAmount": { "type": "number" },
+        "itemsCount": { "type": "number" },
+        "itemsSummary": { "type": "string", "maxLength": 300 },
+        "emailNotificationsCount": { "type": "number" },
+        "notes": { "type": "string", "maxLength": 300 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "orderCode",
+        "barcode",
+        "userId",
+        "customerName",
+        "customerEmail",
+        "customerPhone",
+        "shippingAddress",
+        "city",
+        "carrierId",
+        "carrierName",
+        "paymentMethod",
+        "paymentStatus",
+        "status",
+        "subtotal",
+        "shippingFee",
+        "taxAmount",
+        "totalAmount",
+        "itemsCount",
+        "itemsSummary",
+        "emailNotificationsCount",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "OrderItem": {
+      "title": "OrderItem",
+      "description": "Line item stored under orders/{orderId}/items subcollection.",
+      "type": "object",
+      "properties": {
+        "orderId": { "type": "string", "minLength": 2, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "productId": { "type": "string", "minLength": 2, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "sku": { "type": "string", "minLength": 2, "maxLength": 60 },
+        "productName": { "type": "string", "minLength": 2, "maxLength": 160 },
+        "quantity": { "type": "number" },
+        "unitPrice": { "type": "number" },
+        "lineTotal": { "type": "number" },
+        "pricingTier": { "type": "string", "enum": ["retail", "wholesale"] }
+      },
+      "required": ["orderId", "productId", "sku", "productName", "quantity", "unitPrice", "lineTotal", "pricingTier"]
+    },
+    "OrderNotification": {
+      "title": "OrderNotification",
+      "description": "Email cargo status notification log stored under orders/{orderId}/notifications subcollection.",
+      "type": "object",
+      "properties": {
+        "orderId": { "type": "string", "minLength": 2, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "recipientEmail": { "type": "string", "format": "email", "minLength": 5, "maxLength": 160 },
+        "subject": { "type": "string", "minLength": 4, "maxLength": 180 },
+        "message": { "type": "string", "minLength": 4, "maxLength": 500 },
+        "statusStage": { "type": "string", "enum": ["pending", "preparing", "barcoded", "shipped", "out_for_delivery", "delivered", "cancelled"] },
+        "carrierName": { "type": "string", "maxLength": 80 },
+        "trackingNumber": { "type": "string", "maxLength": 64 },
+        "sentAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["orderId", "recipientEmail", "subject", "message", "statusStage", "sentAt"]
+    },
+    "ShipmentTracking": {
+      "title": "ShipmentTracking",
+      "description": "PII-free shipment tracking record keyed by exact barcode or orderCode for direct lookup without exposing customer details.",
+      "type": "object",
+      "properties": {
+        "trackingCode": { "type": "string", "minLength": 6, "maxLength": 40, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "orderCode": { "type": "string", "minLength": 6, "maxLength": 32, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "barcode": { "type": "string", "minLength": 8, "maxLength": 40, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "carrierName": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "trackingNumber": { "type": "string", "maxLength": 64 },
+        "status": { "type": "string", "enum": ["pending", "preparing", "barcoded", "shipped", "out_for_delivery", "delivered", "cancelled"] },
+        "city": { "type": "string", "minLength": 2, "maxLength": 60 },
+        "itemsCount": { "type": "number" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["trackingCode", "orderCode", "barcode", "userId", "carrierName", "status", "city", "itemsCount", "updatedAt"]
+    },
+    "AuthorizedAdmin": {
+      "title": "AuthorizedAdmin",
+      "description": "Authorized staff email granted access to the private management portal.",
+      "type": "object",
+      "properties": {
+        "email": { "type": "string", "format": "email", "minLength": 5, "maxLength": 160 },
+        "displayName": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "title": { "type": "string", "maxLength": 80 },
+        "addedBy": { "type": "string", "minLength": 5, "maxLength": 160 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["email", "displayName", "addedBy", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private customer profile containing PII (email, phone, address). Readable/writable only by owner or admin."
+    },
+    "/admins/{userId}": {
+      "schema": { "$ref": "#/entities/AdminRecord" },
+      "description": "Admin role registry by UID. Readable by self or admin; writable only by existing admin."
+    },
+    "/authorized_admins/{adminEmail}": {
+      "schema": { "$ref": "#/entities/AuthorizedAdmin" },
+      "description": "Authorized admin staff registry keyed by verified lowercase email address. Readable by self or admin; writable only by existing admin."
+    },
+    "/products/{productId}": {
+      "schema": { "$ref": "#/entities/Product" },
+      "description": "Public spare parts catalog without prices (name, image, description, stock, minOrderQty). Admin writable."
+    },
+    "/product_prices/{productId}": {
+      "schema": { "$ref": "#/entities/ProductPrice" },
+      "description": "Member-only retail and wholesale pricing. Readable only by verified registered members or admins."
+    },
+    "/carriers/{carrierId}": {
+      "schema": { "$ref": "#/entities/Carrier" },
+      "description": "Shipping carrier configurations (Yurtiçi, Aras, MNG/DHL, etc.). Admin writable."
+    },
+    "/orders/{orderId}": {
+      "schema": { "$ref": "#/entities/Order" },
+      "description": "Customer orders with shipping PII, payment summary, barcode, and shipment status."
+    },
+    "/orders/{orderId}/items/{itemId}": {
+      "schema": { "$ref": "#/entities/OrderItem" },
+      "description": "Order line items gated by parent order ownership."
+    },
+    "/orders/{orderId}/notifications/{notificationId}": {
+      "schema": { "$ref": "#/entities/OrderNotification" },
+      "description": "Email cargo notification logs for an order, gated by parent order ownership."
+    },
+    "/tracking/{trackingCode}": {
+      "schema": { "$ref": "#/entities/ShipmentTracking" },
+      "description": "PII-free shipment tracking record retrievable strictly by exact barcode/order code (get only, list denied)."
+    }
+  }
+}

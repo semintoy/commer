@@ -1,0 +1,6 @@
+{
+  "name": "Nevcanoğlu Elektrik",
+  "description": "Elektrik ve beyaz eşya yedek parçaları için toptan ve perakende B2B/B2C e-ticaret, üye fiyatlandırması, barkod ve kargo takip platformu.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

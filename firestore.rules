@@ -1,0 +1,488 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedEmail() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isOwner(uid) {
+      return isSignedIn() && request.auth.uid == uid;
+    }
+
+    function isValidEmailId(email) {
+      return email is string && email.size() >= 5 && email.size() <= 160 && email.matches('^[a-z0-9._%+\\-]+@[a-z0-9.\\-]+\\.[a-z]{2,}$');
+    }
+
+    function isAdmin() {
+      return isVerifiedEmail() && (
+        request.auth.token.email == 'semintoy1@gmail.com' ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid)) ||
+        exists(/databases/$(database)/documents/authorized_admins/$(request.auth.token.email))
+      );
+    }
+
+    function isRegisteredMember() {
+      return isVerifiedEmail() &&
+        exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
+        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.membershipActive == true;
+    }
+
+    function isStrLen(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    function isOptStr(data, key, maxLen) {
+      return !(key in data) || (data[key] is string && data[key].size() <= maxLen);
+    }
+
+    function isValidOrderStatus(st) {
+      return st in ['pending', 'preparing', 'barcoded', 'shipped', 'out_for_delivery', 'delivered', 'cancelled'];
+    }
+
+    function isValidUserProfile(d) {
+      return d.keys().hasAll(['uid', 'email', 'fullName', 'phone', 'role', 'membershipActive', 'createdAt', 'updatedAt']) &&
+        d.keys().hasOnly(['uid', 'email', 'fullName', 'phone', 'companyName', 'taxNumber', 'address', 'city', 'role', 'membershipActive', 'createdAt', 'updatedAt']) &&
+        isValidId(d.uid) &&
+        isStrLen(d.email, 5, 160) &&
+        isStrLen(d.fullName, 2, 100) &&
+        isStrLen(d.phone, 10, 24) &&
+        d.phone.matches('^[0-9+\\-\\s()]{10,24}$') &&
+        isOptStr(d, 'companyName', 120) &&
+        isOptStr(d, 'taxNumber', 20) &&
+        isOptStr(d, 'address', 300) &&
+        isOptStr(d, 'city', 60) &&
+        d.role in ['customer', 'admin'] &&
+        d.membershipActive is bool &&
+        d.createdAt is timestamp &&
+        d.updatedAt is timestamp;
+    }
+
+    function isValidAdminRecord(d) {
+      return d.keys().hasAll(['uid', 'email', 'createdAt']) &&
+        d.keys().hasOnly(['uid', 'email', 'createdAt']) &&
+        isValidId(d.uid) &&
+        isStrLen(d.email, 5, 160) &&
+        d.createdAt is timestamp;
+    }
+
+    function isValidAuthorizedAdmin(d) {
+      return d.keys().hasAll(['email', 'displayName', 'addedBy', 'createdAt']) &&
+        d.keys().hasOnly(['email', 'displayName', 'title', 'addedBy', 'createdAt']) &&
+        isValidEmailId(d.email) &&
+        isStrLen(d.displayName, 2, 100) &&
+        isOptStr(d, 'title', 80) &&
+        isStrLen(d.addedBy, 5, 160) &&
+        d.createdAt is timestamp;
+    }
+
+    function isValidProduct(d) {
+      return d.keys().hasAll([
+          'id', 'sku', 'barcode', 'name', 'technicalName', 'brandCompatibility',
+          'category', 'subCategory', 'description', 'imageUrl', 'stock',
+          'minOrderQty', 'stepQty', 'saleType', 'unit', 'active', 'createdAt', 'updatedAt'
+        ]) &&
+        d.keys().hasOnly([
+          'id', 'sku', 'barcode', 'name', 'technicalName', 'brandCompatibility',
+          'category', 'subCategory', 'description', 'imageUrl', 'stock',
+          'minOrderQty', 'stepQty', 'saleType', 'unit', 'specs', 'synonyms',
+          'active', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(d.id) &&
+        isStrLen(d.sku, 2, 60) &&
+        isStrLen(d.barcode, 6, 40) &&
+        d.barcode.matches('^[a-zA-Z0-9_\\-]+$') &&
+        isStrLen(d.name, 3, 160) &&
+        isStrLen(d.technicalName, 2, 160) &&
+        d.brandCompatibility is string && d.brandCompatibility.size() <= 240 &&
+        isStrLen(d.category, 2, 80) &&
+        isStrLen(d.subCategory, 2, 80) &&
+        isStrLen(d.description, 5, 1000) &&
+        d.imageUrl is string && d.imageUrl.size() <= 300 &&
+        d.stock is number && d.stock >= 0 && d.stock <= 10000000 &&
+        d.minOrderQty is number && d.minOrderQty >= 1 && d.minOrderQty <= 100000 &&
+        d.stepQty is number && d.stepQty >= 1 && d.stepQty <= 10000 &&
+        d.saleType in ['wholesale', 'retail', 'both'] &&
+        isStrLen(d.unit, 1, 30) &&
+        isOptStr(d, 'specs', 300) &&
+        isOptStr(d, 'synonyms', 300) &&
+        d.active is bool &&
+        d.createdAt is timestamp &&
+        d.updatedAt is timestamp;
+    }
+
+    function isValidProductPrice(d) {
+      return d.keys().hasAll(['productId', 'retailPrice', 'wholesalePrice', 'wholesaleMinQty', 'currency', 'taxRate', 'updatedAt']) &&
+        d.keys().hasOnly(['productId', 'retailPrice', 'wholesalePrice', 'wholesaleMinQty', 'currency', 'taxRate', 'updatedAt']) &&
+        isValidId(d.productId) &&
+        d.retailPrice is number && d.retailPrice > 0 && d.retailPrice <= 10000000 &&
+        d.wholesalePrice is number && d.wholesalePrice > 0 && d.wholesalePrice <= 10000000 &&
+        d.wholesaleMinQty is number && d.wholesaleMinQty >= 1 && d.wholesaleMinQty <= 100000 &&
+        d.currency == 'TRY' &&
+        d.taxRate is number && d.taxRate >= 0 && d.taxRate <= 50 &&
+        d.updatedAt is timestamp;
+    }
+
+    function isValidCarrier(d) {
+      return d.keys().hasAll(['id', 'name', 'code', 'baseFee', 'freeThreshold', 'estimatedDays', 'active', 'createdAt', 'updatedAt']) &&
+        d.keys().hasOnly(['id', 'name', 'code', 'baseFee', 'freeThreshold', 'estimatedDays', 'trackingUrlTemplate', 'active', 'createdAt', 'updatedAt']) &&
+        isValidId(d.id) &&
+        isStrLen(d.name, 2, 80) &&
+        isStrLen(d.code, 2, 24) &&
+        d.baseFee is number && d.baseFee >= 0 && d.baseFee <= 100000 &&
+        d.freeThreshold is number && d.freeThreshold >= 0 && d.freeThreshold <= 10000000 &&
+        isStrLen(d.estimatedDays, 2, 40) &&
+        isOptStr(d, 'trackingUrlTemplate', 240) &&
+        d.active is bool &&
+        d.createdAt is timestamp &&
+        d.updatedAt is timestamp;
+    }
+
+    function isValidOrder(d) {
+      return d.keys().hasAll([
+          'orderCode', 'barcode', 'userId', 'customerName', 'customerEmail',
+          'customerPhone', 'shippingAddress', 'city', 'carrierId', 'carrierName',
+          'paymentMethod', 'paymentStatus', 'status', 'subtotal', 'shippingFee',
+          'taxAmount', 'totalAmount', 'itemsCount', 'itemsSummary',
+          'emailNotificationsCount', 'createdAt', 'updatedAt'
+        ]) &&
+        d.keys().hasOnly([
+          'orderCode', 'barcode', 'userId', 'customerName', 'customerEmail',
+          'customerPhone', 'companyName', 'shippingAddress', 'city', 'carrierId',
+          'carrierName', 'trackingNumber', 'paymentMethod', 'paymentStatus',
+          'cardLast4', 'status', 'subtotal', 'shippingFee', 'taxAmount',
+          'totalAmount', 'itemsCount', 'itemsSummary', 'emailNotificationsCount',
+          'notes', 'createdAt', 'updatedAt'
+        ]) &&
+        isStrLen(d.orderCode, 6, 32) &&
+        d.orderCode.matches('^[a-zA-Z0-9_\\-]+$') &&
+        isStrLen(d.barcode, 8, 40) &&
+        d.barcode.matches('^[a-zA-Z0-9_\\-]+$') &&
+        isValidId(d.userId) &&
+        isStrLen(d.customerName, 2, 100) &&
+        isStrLen(d.customerEmail, 5, 160) &&
+        isStrLen(d.customerPhone, 10, 24) &&
+        isOptStr(d, 'companyName', 120) &&
+        isStrLen(d.shippingAddress, 8, 300) &&
+        isStrLen(d.city, 2, 60) &&
+        isValidId(d.carrierId) &&
+        isStrLen(d.carrierName, 2, 80) &&
+        isOptStr(d, 'trackingNumber', 64) &&
+        d.paymentMethod in ['credit_card', 'bank_transfer'] &&
+        d.paymentStatus in ['awaiting_transfer', 'paid', 'refunded'] &&
+        isOptStr(d, 'cardLast4', 4) &&
+        isValidOrderStatus(d.status) &&
+        d.subtotal is number && d.subtotal >= 0 && d.subtotal <= 100000000 &&
+        d.shippingFee is number && d.shippingFee >= 0 && d.shippingFee <= 100000 &&
+        d.taxAmount is number && d.taxAmount >= 0 && d.taxAmount <= 50000000 &&
+        d.totalAmount is number && d.totalAmount > 0 && d.totalAmount <= 150000000 &&
+        d.itemsCount is number && d.itemsCount >= 1 && d.itemsCount <= 1000000 &&
+        d.itemsSummary is string && d.itemsSummary.size() <= 300 &&
+        d.emailNotificationsCount is number && d.emailNotificationsCount >= 0 && d.emailNotificationsCount <= 500 &&
+        isOptStr(d, 'notes', 300) &&
+        d.createdAt is timestamp &&
+        d.updatedAt is timestamp;
+    }
+
+    function isValidOrderItem(d) {
+      return d.keys().hasAll(['orderId', 'productId', 'sku', 'productName', 'quantity', 'unitPrice', 'lineTotal', 'pricingTier']) &&
+        d.keys().hasOnly(['orderId', 'productId', 'sku', 'productName', 'quantity', 'unitPrice', 'lineTotal', 'pricingTier']) &&
+        isValidId(d.orderId) &&
+        isValidId(d.productId) &&
+        isStrLen(d.sku, 2, 60) &&
+        isStrLen(d.productName, 2, 160) &&
+        d.quantity is number && d.quantity >= 1 && d.quantity <= 1000000 &&
+        d.unitPrice is number && d.unitPrice > 0 && d.unitPrice <= 10000000 &&
+        d.lineTotal is number && d.lineTotal > 0 && d.lineTotal <= 100000000 &&
+        d.pricingTier in ['retail', 'wholesale'];
+    }
+
+    function isValidOrderNotification(d) {
+      return d.keys().hasAll(['orderId', 'recipientEmail', 'subject', 'message', 'statusStage', 'sentAt']) &&
+        d.keys().hasOnly(['orderId', 'recipientEmail', 'subject', 'message', 'statusStage', 'carrierName', 'trackingNumber', 'sentAt']) &&
+        isValidId(d.orderId) &&
+        isStrLen(d.recipientEmail, 5, 160) &&
+        isStrLen(d.subject, 4, 180) &&
+        isStrLen(d.message, 4, 500) &&
+        isValidOrderStatus(d.statusStage) &&
+        isOptStr(d, 'carrierName', 80) &&
+        isOptStr(d, 'trackingNumber', 64) &&
+        d.sentAt is timestamp;
+    }
+
+    function isValidTracking(d) {
+      return d.keys().hasAll(['trackingCode', 'orderCode', 'barcode', 'userId', 'carrierName', 'status', 'city', 'itemsCount', 'updatedAt']) &&
+        d.keys().hasOnly(['trackingCode', 'orderCode', 'barcode', 'userId', 'carrierName', 'trackingNumber', 'status', 'city', 'itemsCount', 'updatedAt']) &&
+        isValidId(d.trackingCode) &&
+        isValidId(d.orderCode) &&
+        isValidId(d.barcode) &&
+        isValidId(d.userId) &&
+        isStrLen(d.carrierName, 2, 80) &&
+        isOptStr(d, 'trackingNumber', 64) &&
+        isValidOrderStatus(d.status) &&
+        isStrLen(d.city, 2, 60) &&
+        d.itemsCount is number && d.itemsCount >= 1 && d.itemsCount <= 1000000 &&
+        d.updatedAt is timestamp;
+    }
+
+    match /users/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+
+      allow create: if isVerifiedEmail() &&
+        isValidId(userId) &&
+        isOwner(userId) &&
+        isValidUserProfile(incoming()) &&
+        incoming().uid == request.auth.uid &&
+        incoming().email == request.auth.token.email &&
+        incoming().role == 'customer' &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+
+      allow update: if isVerifiedEmail() &&
+        isValidId(userId) &&
+        isValidUserProfile(incoming()) &&
+        incoming().uid == existing().uid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          isAdmin() || (
+            isOwner(userId) &&
+            incoming().role == existing().role &&
+            incoming().email == existing().email &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'fullName', 'phone', 'companyName', 'taxNumber', 'address', 'city', 'membershipActive', 'updatedAt'
+            ])
+          )
+        );
+
+      allow delete: if isValidId(userId) && isAdmin();
+    }
+
+    match /admins/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isValidId(userId) && isValidAdminRecord(incoming()) && isAdmin() && incoming().createdAt == request.time;
+      allow update: if isValidId(userId) && isValidAdminRecord(incoming()) && isAdmin() && incoming().createdAt == existing().createdAt;
+      allow delete: if isValidId(userId) && isAdmin();
+    }
+
+    match /authorized_admins/{adminEmail} {
+      allow get: if isValidEmailId(adminEmail) && (
+        (isVerifiedEmail() && request.auth.token.email == adminEmail) || isAdmin()
+      );
+      allow list: if isAdmin();
+      allow create: if isValidEmailId(adminEmail) &&
+        isValidAuthorizedAdmin(incoming()) &&
+        incoming().email == adminEmail &&
+        incoming().createdAt == request.time &&
+        isAdmin();
+      allow update: if isValidEmailId(adminEmail) &&
+        isValidAuthorizedAdmin(incoming()) &&
+        incoming().email == existing().email &&
+        incoming().createdAt == existing().createdAt &&
+        isAdmin();
+      allow delete: if isValidEmailId(adminEmail) && isAdmin();
+    }
+
+    match /products/{productId} {
+      allow get: if isValidId(productId);
+      allow list: if resource.data.active == true || isAdmin();
+
+      allow create: if isValidId(productId) &&
+        isValidProduct(incoming()) &&
+        incoming().id == productId &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        isAdmin();
+
+      allow update: if isValidId(productId) &&
+        isValidProduct(incoming()) &&
+        incoming().id == existing().id &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        isAdmin();
+
+      allow delete: if isValidId(productId) && isAdmin();
+    }
+
+    match /product_prices/{productId} {
+      allow get: if isValidId(productId) && (isRegisteredMember() || isAdmin());
+      allow list: if (isRegisteredMember() || isAdmin()) && resource.data.currency == 'TRY';
+
+      allow create: if isValidId(productId) &&
+        isValidProductPrice(incoming()) &&
+        incoming().productId == productId &&
+        incoming().updatedAt == request.time &&
+        isAdmin();
+
+      allow update: if isValidId(productId) &&
+        isValidProductPrice(incoming()) &&
+        incoming().productId == existing().productId &&
+        incoming().updatedAt == request.time &&
+        isAdmin();
+
+      allow delete: if isValidId(productId) && isAdmin();
+    }
+
+    match /carriers/{carrierId} {
+      allow get: if isValidId(carrierId);
+      allow list: if resource.data.active == true || isAdmin();
+
+      allow create: if isValidId(carrierId) &&
+        isValidCarrier(incoming()) &&
+        incoming().id == carrierId &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        isAdmin();
+
+      allow update: if isValidId(carrierId) &&
+        isValidCarrier(incoming()) &&
+        incoming().id == existing().id &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        isAdmin();
+
+      allow delete: if isValidId(carrierId) && isAdmin();
+    }
+
+    match /orders/{orderId} {
+      allow get: if isValidId(orderId) && (
+        isAdmin() || (isSignedIn() && existing().userId == request.auth.uid)
+      );
+      allow list: if isAdmin() || (isSignedIn() && resource.data.userId == request.auth.uid);
+
+      allow create: if isVerifiedEmail() &&
+        isValidId(orderId) &&
+        isValidOrder(incoming()) &&
+        incoming().userId == request.auth.uid &&
+        incoming().status == 'pending' &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        (isRegisteredMember() || isAdmin());
+
+      allow update: if isVerifiedEmail() &&
+        isValidId(orderId) &&
+        isValidOrder(incoming()) &&
+        incoming().userId == existing().userId &&
+        incoming().orderCode == existing().orderCode &&
+        incoming().barcode == existing().barcode &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          isAdmin() || (
+            existing().userId == request.auth.uid &&
+            existing().status == 'pending' &&
+            incoming().status == 'cancelled' &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])
+          )
+        );
+
+      allow delete: if isValidId(orderId) && isAdmin();
+
+      match /items/{itemId} {
+        allow get: if isValidId(orderId) && isValidId(itemId) && (
+          isAdmin() || (
+            isSignedIn() &&
+            get(/databases/$(database)/documents/orders/$(orderId)).data.userId == request.auth.uid
+          )
+        );
+        allow list: if isValidId(orderId) && (
+          isAdmin() || (
+            isSignedIn() &&
+            get(/databases/$(database)/documents/orders/$(orderId)).data.userId == request.auth.uid
+          )
+        );
+        allow create: if isVerifiedEmail() &&
+          isValidId(orderId) &&
+          isValidId(itemId) &&
+          isValidOrderItem(incoming()) &&
+          incoming().orderId == orderId && (
+            isAdmin() ||
+            getAfter(/databases/$(database)/documents/orders/$(orderId)).data.userId == request.auth.uid
+          );
+        allow update: if isValidId(orderId) && isValidId(itemId) && isValidOrderItem(incoming()) && isAdmin();
+        allow delete: if isValidId(orderId) && isValidId(itemId) && isAdmin();
+      }
+
+      match /notifications/{notificationId} {
+        allow get: if isValidId(orderId) && isValidId(notificationId) && (
+          isAdmin() || (
+            isSignedIn() &&
+            get(/databases/$(database)/documents/orders/$(orderId)).data.userId == request.auth.uid
+          )
+        );
+        allow list: if isValidId(orderId) && (
+          isAdmin() || (
+            isSignedIn() &&
+            get(/databases/$(database)/documents/orders/$(orderId)).data.userId == request.auth.uid
+          )
+        );
+        allow create: if isVerifiedEmail() &&
+          isValidId(orderId) &&
+          isValidId(notificationId) &&
+          isValidOrderNotification(incoming()) &&
+          incoming().orderId == orderId &&
+          incoming().sentAt == request.time && (
+            isAdmin() || (
+              incoming().statusStage == 'pending' &&
+              getAfter(/databases/$(database)/documents/orders/$(orderId)).data.userId == request.auth.uid
+            )
+          );
+        allow update, delete: if isValidId(orderId) && isValidId(notificationId) && isAdmin();
+      }
+    }
+
+    match /tracking/{trackingCode} {
+      allow get: if isValidId(trackingCode);
+      allow list: if isAdmin();
+
+      allow create: if isVerifiedEmail() &&
+        isValidId(trackingCode) &&
+        isValidTracking(incoming()) &&
+        incoming().trackingCode == trackingCode &&
+        incoming().updatedAt == request.time && (
+          isAdmin() || (
+            incoming().userId == request.auth.uid &&
+            incoming().status == 'pending' &&
+            (isRegisteredMember() || isAdmin())
+          )
+        );
+
+      allow update: if isVerifiedEmail() &&
+        isValidId(trackingCode) &&
+        isValidTracking(incoming()) &&
+        incoming().trackingCode == existing().trackingCode &&
+        incoming().orderCode == existing().orderCode &&
+        incoming().barcode == existing().barcode &&
+        incoming().userId == existing().userId &&
+        incoming().updatedAt == request.time && (
+          isAdmin() || (
+            existing().userId == request.auth.uid &&
+            existing().status == 'pending' &&
+            incoming().status == 'cancelled' &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])
+          )
+        );
+
+      allow delete: if isValidId(trackingCode) && isAdmin();
+    }
+  }
+}
